@@ -1,0 +1,100 @@
+# 环境配置文件
+# 支持多环境切换：dev/test/staging/prod
+
+# 当前激活环境
+env: dev
+
+# 环境配置
+environments:
+  dev:
+    base_url: "https://dev-api.example.com"
+    timeout: 30
+    retry: 3
+    database:
+      host: "dev-db.example.com"
+      port: 3306
+      user: "test_user"
+      password: "test_pass"
+      db_name: "test_db"
+    redis:
+      host: "dev-redis.example.com"
+      port: 6379
+      db: 0
+
+  test:
+    base_url: "https://test-api.example.com"
+    timeout: 30
+    retry: 3
+    database:
+      host: "test-db.example.com"
+      port: 3306
+      user: "test_user"
+      password: "test_pass"
+      db_name: "test_db"
+    redis:
+      host: "test-redis.example.com"
+      port: 6379
+      db: 0
+
+  staging:
+    base_url: "https://staging-api.example.com"
+    timeout: 30
+    retry: 2
+    database:
+      host: "staging-db.example.com"
+      port: 3306
+      user: "test_user"
+      password: "test_pass"
+      db_name: "test_db"
+    redis:
+      host: "staging-redis.example.com"
+      port: 6379
+      db: 0
+
+  prod:
+    base_url: "https://api.example.com"
+    timeout: 60
+    retry: 1
+    database:
+      host: "prod-db.example.com"
+      port: 3306
+      user: "readonly_user"
+      password: "readonly_pass"
+      db_name: "prod_db"
+    redis:
+      host: "prod-redis.example.com"
+      port: 6379
+      db: 0
+
+# 测试配置
+test:
+  # 并发执行数
+  workers: 4
+  # 失败重试次数
+  reruns: 2
+  # 失败重试延迟（秒）
+  reruns_delay: 5
+  # 测试标记
+  markers:
+    smoke: "冒烟测试"
+    regression: "回归测试"
+    api: "API测试"
+    slow: "慢速测试"
+    critical: "关键路径测试"
+
+# 日志配置
+logging:
+  level: INFO
+  format: "{time:YYYY-MM-DD HH:mm:ss} | {level} | {name}:{function}:{line} - {message}"
+  rotation: "100 MB"
+  retention: "30 days"
+  path: "logs/test.log"
+
+# 报告配置
+report:
+  # Allure报告路径
+  allure_dir: "reports/allure"
+  # HTML报告路径
+  html_dir: "reports/html"
+  # 报告标题
+  title: "API自动化测试报告"

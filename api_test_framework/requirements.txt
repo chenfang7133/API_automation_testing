@@ -1,0 +1,31 @@
+# 核心测试框架
+pytest==7.4.3
+pytest-html==3.2.0
+pytest-xdist==3.5.0
+pytest-ordering==0.6
+pytest-rerunfailures==13.0
+
+# HTTP请求库
+requests==2.31.0
+
+# 数据处理
+PyYAML==6.0.1
+jsonschema==4.20.0
+faker==20.1.0
+
+# 报告生成
+allure-pytest==2.13.2
+
+# 配置管理
+python-dotenv==1.0.0
+
+# 日志处理
+loguru==0.7.2
+
+# 数据库支持（可选）
+pymysql==1.1.0
+redis==5.0.1
+
+# 工具库
+pydantic==2.5.2
+typing-extensions==4.9.0
