@@ -1,0 +1,169 @@
+// Jenkins Pipeline 配置文件
+// 用于自动化测试流水线
+
+pipeline {
+    agent any
+    
+    // 环境变量
+    environment {
+        PYTHON_VERSION = '3.11'
+        TEST_ENV = 'test'
+        PYTEST_WORKERS = '4'
+    }
+    
+    // 构建参数
+    parameters {
+        choice(
+            name: 'TEST_ENV',
+            choices: ['dev', 'test', 'staging'],
+            description: '选择测试环境'
+        )
+        choice(
+            name: 'TEST_TYPE',
+            choices: ['smoke', 'regression', 'full'],
+            description: '选择测试类型'
+        )
+        booleanParam(
+            name: 'SEND_NOTIFICATION',
+            defaultValue: true,
+            description: '是否发送测试通知'
+        )
+    }
+    
+    // 构建触发器
+    triggers {
+        // 定时构建：每天凌晨2点执行
+        cron('H 2 * * *')
+        // 轮询SCM：每5分钟检查一次代码变更
+        pollSCM('H/5 * * * *')
+    }
+    
+    stages {
+        stage('Checkout') {
+            steps {
+                echo '拉取代码...'
+                checkout scm
+            }
+        }
+        
+        stage('Setup Environment') {
+            steps {
+                echo '配置Python环境...'
+                sh '''
+                    # 创建虚拟环境
+                    python3 -m venv venv
+                    
+                    # 激活虚拟环境
+                    source venv/bin/activate
+                    
+                    # 升级pip
+                    pip install --upgrade pip
+                    
+                    # 安装依赖
+                    pip install -r requirements.txt
+                '''
+            }
+        }
+        
+        stage('Run Tests') {
+            steps {
+                script {
+                    echo "执行${params.TEST_TYPE}测试..."
+                    
+                    // 根据测试类型执行不同的测试
+                    if (params.TEST_TYPE == 'smoke') {
+                        sh '''
+                            source venv/bin/activate
+                            export TEST_ENV=${params.TEST_ENV}
+                            pytest testcases/ -m smoke -v --html=reports/smoke_report.html --self-contained-html
+                        '''
+                    } else if (params.TEST_TYPE == 'regression') {
+                        sh '''
+                            source venv/bin/activate
+                            export TEST_ENV=${params.TEST_ENV}
+                            pytest testcases/ -m regression -v --html=reports/regression_report.html --self-contained-html
+                        '''
+                    } else {
+                        sh '''
+                            source venv/bin/activate
+                            export TEST_ENV=${params.TEST_ENV}
+                            pytest testcases/ -v --html=reports/full_report.html --self-contained-html --alluredir=reports/allure
+                        '''
+                    }
+                }
+            }
+        }
+        
+        stage('Generate Report') {
+            steps {
+                echo '生成测试报告...'
+                sh '''
+                    source venv/bin/activate
+                    allure generate reports/allure -o reports/allure-report --clean
+                '''
+            }
+        }
+        
+        stage('Publish Report') {
+            steps {
+                echo '发布测试报告...'
+                
+                // 发布HTML报告
+                publishHTML([
+                    reportDir: 'reports',
+                    reportFiles: 'full_report.html',
+                    reportName: 'API测试报告',
+                    keepAll: true,
+                    alwaysLinkToLastBuild: true
+                ])
+                
+                // 发布Allure报告
+                allure([
+                    includeProperties: false,
+                    jdk: '',
+                    properties: [],
+                    reportBuildPolicy: 'ALWAYS',
+                    results: [[path: 'reports/allure']]
+                ])
+            }
+        }
+    }
+    
+    post {
+        success {
+            echo '测试成功！'
+            
+            // 发送成功通知
+            script {
+                if (params.SEND_NOTIFICATION) {
+                    echo '发送成功通知...'
+                    // 这里可以集成钉钉、企业微信、邮件等通知方式
+                    // dingtalk(...)
+                }
+            }
+        }
+        
+        failure {
+            echo '测试失败！'
+            
+            // 发送失败通知
+            script {
+                if (params.SEND_NOTIFICATION) {
+                    echo '发送失败通知...'
+                    // 这里可以集成钉钉、企业微信、邮件等通知方式
+                    // dingtalk(...)
+                }
+            }
+        }
+        
+        always {
+            echo '清理构建环境...'
+            // 归档测试报告
+            archiveArtifacts artifacts: 'reports/**/*.html', fingerprint: true
+            archiveArtifacts artifacts: 'reports/allure/**/*', fingerprint: true
+            
+            // 清理工作空间（可选）
+            // cleanWs()
+        }
+    }
+}

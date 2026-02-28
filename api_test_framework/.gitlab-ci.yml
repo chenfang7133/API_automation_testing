@@ -1,0 +1,138 @@
+# GitLab CI/CD 配置文件
+# 用于自动化测试流水线
+
+stages:
+  - install
+  - test
+  - report
+  - notify
+
+variables:
+  # Python版本
+  PYTHON_VERSION: "3.11"
+  # 测试环境
+  TEST_ENV: "test"
+  # 并发数
+  PYTEST_WORKERS: "4"
+
+# 安装依赖阶段
+install_dependencies:
+  stage: install
+  image: python:${PYTHON_VERSION}
+  script:
+    - echo "安装Python依赖..."
+    - pip install --upgrade pip
+    - pip install -r requirements.txt
+    - echo "依赖安装完成"
+  artifacts:
+    paths:
+      - venv/
+    expire_in: 1 hour
+  only:
+    - main
+    - develop
+    - merge_requests
+
+# 冒烟测试
+smoke_test:
+  stage: test
+  image: python:${PYTHON_VERSION}
+  dependencies:
+    - install_dependencies
+  script:
+    - echo "执行冒烟测试..."
+    - export TEST_ENV=$TEST_ENV
+    - pytest testcases/ -m smoke -v --html=reports/smoke_report.html --self-contained-html
+    - echo "冒烟测试完成"
+  artifacts:
+    paths:
+      - reports/smoke_report.html
+      - reports/allure
+    expire_in: 7 days
+  only:
+    - main
+    - develop
+    - merge_requests
+
+# 回归测试
+regression_test:
+  stage: test
+  image: python:${PYTHON_VERSION}
+  dependencies:
+    - install_dependencies
+  script:
+    - echo "执行回归测试..."
+    - export TEST_ENV=$TEST_ENV
+    - pytest testcases/ -m regression -v --html=reports/regression_report.html --self-contained-html
+    - echo "回归测试完成"
+  artifacts:
+    paths:
+      - reports/regression_report.html
+      - reports/allure
+    expire_in: 7 days
+  only:
+    - main
+    - develop
+
+# 完整测试
+full_test:
+  stage: test
+  image: python:${PYTHON_VERSION}
+  dependencies:
+    - install_dependencies
+  script:
+    - echo "执行完整测试..."
+    - export TEST_ENV=$TEST_ENV
+    - pytest testcases/ -v --html=reports/full_report.html --self-contained-html --alluredir=reports/allure
+    - echo "完整测试完成"
+  artifacts:
+    paths:
+      - reports/full_report.html
+      - reports/allure
+    expire_in: 7 days
+  coverage: '/TOTAL.*\s+(\d+%)$/'
+  only:
+    - main
+    - develop
+
+# 生成Allure报告
+generate_allure_report:
+  stage: report
+  image: python:${PYTHON_VERSION}
+  dependencies:
+    - full_test
+  script:
+    - echo "生成Allure报告..."
+    - pip install allure-pytest
+    - allure generate reports/allure -o reports/allure-report --clean
+    - echo "Allure报告生成完成"
+  artifacts:
+    paths:
+      - reports/allure-report
+    expire_in: 30 days
+  only:
+    - main
+    - develop
+
+# 发送通知（示例）
+notify_success:
+  stage: notify
+  image: python:${PYTHON_VERSION}
+  script:
+    - echo "测试成功，发送通知..."
+    # 这里可以集成钉钉、企业微信、邮件等通知方式
+    # curl -X POST "https://oapi.dingtalk.com/robot/send?access_token=xxx" -H 'Content-Type: application/json' -d '{"msgtype":"text","text":{"content":"API测试通过"}}'
+  when: on_success
+  only:
+    - main
+
+notify_failure:
+  stage: notify
+  image: python:${PYTHON_VERSION}
+  script:
+    - echo "测试失败，发送通知..."
+    # 这里可以集成钉钉、企业微信、邮件等通知方式
+    # curl -X POST "https://oapi.dingtalk.com/robot/send?access_token=xxx" -H 'Content-Type: application/json' -d '{"msgtype":"text","text":{"content":"API测试失败，请检查"}}'
+  when: on_failure
+  only:
+    - main
